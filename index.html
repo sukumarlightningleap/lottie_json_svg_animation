@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG Animation Editor — Way 2</title>
+  <style>
+    /* ─── Theme ───────────────────────────────────────────────────────── */
+    :root {
+      --bg: #0f0f1a;
+      --bg2: #1a1a2e;
+      --bg3: #16213e;
+      --accent: #e94560;
+      --accent2: #ff9a9e;
+      --text: #eee;
+      --text2: #999;
+      --anim: #667eea;
+      --static: #555;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      padding: 1rem;
+      background: linear-gradient(135deg, var(--bg2), var(--bg));
+      border-bottom: 2px solid var(--accent);
+    }
+    header h1 {
+      font-size: 1.5rem;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    header p { font-size: 0.8rem; color: var(--text2); margin-top: 0.2rem; }
+
+    .layout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.2rem;
+      padding: 1.2rem;
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+
+    /* ─── SVG Panel ──────────────────────────────────────────────────── */
+    .svg-panel {
+      flex: 1 1 480px;
+      max-width: 600px;
+      background: var(--bg2);
+      border-radius: 14px;
+      border: 1px solid #fff1;
+      overflow: hidden;
+      box-shadow: 0 6px 24px #0006;
+    }
+    .panel-header {
+      padding: 0.7rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #fff1;
+    }
+    #animation-container {
+      width: 100%;
+      aspect-ratio: 1;
+      background: radial-gradient(circle, #1e2a4a, var(--bg2));
+    }
+    #animation-container svg {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ─── Layers Panel ───────────────────────────────────────────────── */
+    .layers-panel {
+      flex: 1 1 400px;
+      max-width: 550px;
+      background: var(--bg2);
+      border-radius: 14px;
+      border: 1px solid #fff1;
+      box-shadow: 0 6px 24px #0006;
+      display: flex;
+      flex-direction: column;
+      max-height: 620px;
+    }
+    .layers-body {
+      padding: 0.6rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .layer-card {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      margin-bottom: 0.4rem;
+      border-left: 3px solid var(--static);
+      font-size: 0.78rem;
+      transition: border-color 0.3s;
+    }
+    .layer-card.animated {
+      border-left-color: var(--accent);
+    }
+    .layer-card .name {
+      font-weight: 600;
+      color: var(--text);
+    }
+    .layer-card .body-part {
+      color: var(--text2);
+      font-size: 0.72rem;
+    }
+    .layer-card .props {
+      margin-top: 0.2rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 8px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      margin-right: 3px;
+      margin-top: 2px;
+    }
+    .badge.anim-badge {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+    }
+    .badge.static-badge {
+      background: var(--static);
+      color: #ccc;
+    }
+    .badge.type-badge {
+      background: #2a4a3e;
+      color: #8fc;
+    }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text2);
+    }
+    .loading::after {
+      content: '';
+      width: 18px; height: 18px;
+      border: 2px solid var(--accent);
+      border-top-color: transparent;
+      border-radius: 50%;
+      margin-left: 8px;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    footer {
+      text-align: center;
+      padding: 0.8rem;
+      font-size: 0.7rem;
+      color: var(--text2);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       CSS @keyframes — matching the actual Lottie animation data
+       Each animation mirrors the keyframe data from animation.json
+       ═══════════════════════════════════════════════════════════════════ */
+
+    /* Layer 22: "body" — Scale + Rotation (body bobbing) */
+    @keyframes body-bob {
+      0%   { transform: scale(1, 1) rotate(-6deg); }
+      33%  { transform: scale(1.03, 0.97) rotate(0deg); }
+      66%  { transform: scale(0.97, 1.03) rotate(6deg); }
+      100% { transform: scale(1, 1) rotate(-6deg); }
+    }
+    .anim-body-bob {
+      animation: body-bob 2.25s ease-in-out infinite; /* 54 frames / 24fps ≈ 2.25s */
+      transform-origin: center bottom;
+      transform-box: fill-box;
+    }
+
+    /* Layer 0: "hand" — Position + Rotation (hand waving) */
+    @keyframes hand-wave {
+      0%   { transform: translate(0, 0) rotate(-27deg); }
+      12%  { transform: translate(8px, -5px) rotate(-10deg); }
+      25%  { transform: translate(12px, -8px) rotate(5deg); }
+      37%  { transform: translate(8px, -5px) rotate(-10deg); }
+      50%  { transform: translate(0, 0) rotate(-27deg); }
+      100% { transform: translate(0, 0) rotate(-27deg); }
+    }
+    .anim-hand-wave {
+      animation: hand-wave 2.25s ease-in-out infinite;
+      transform-origin: bottom center;
+      transform-box: fill-box;
+    }
+
+    /* Layers 10,11: eyes — Scale (blink: scaleY goes from 100→23→100) */
+    @keyframes eye-blink {
+      0%, 48%, 56%, 100%  { transform: scaleY(1) rotate(0deg); }
+      52%                 { transform: scaleY(0.23) rotate(13deg); }
+    }
+    .anim-eye-blink {
+      animation: eye-blink 2.25s ease-in-out infinite;
+      transform-origin: center center;
+      transform-box: fill-box;
+    }
+
+    /* Layer 12: "mouth" — Scale (mouth open/close) */
+    @keyframes mouth-move {
+      0%, 100%  { transform: scaleY(1) rotate(1deg); }
+      15%       { transform: scaleY(1.15) rotate(-2deg); }
+      30%       { transform: scaleY(0.85) rotate(3deg); }
+      50%       { transform: scaleY(1.1) rotate(-1deg); }
+    }
+    .anim-mouth {
+      animation: mouth-move 2.25s ease-in-out infinite;
+      transform-origin: center center;
+      transform-box: fill-box;
+    }
+
+    /* Layer 2: "big face" — Position + Rotation (cheek bounce) */
+    @keyframes cheek-bounce {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      50%      { transform: translate(2px, -3px) rotate(3deg); }
+    }
+    .anim-cheek {
+      animation: cheek-bounce 2.25s ease-in-out infinite;
+      transform-origin: center center;
+      transform-box: fill-box;
+    }
+
+    /* Layer 9,25: arm fill — Rotation (arm swing) */
+    @keyframes arm-swing {
+      0%, 100% { transform: rotate(-112deg); }
+      25%      { transform: rotate(-100deg); }
+      50%      { transform: rotate(-120deg); }
+      75%      { transform: rotate(-105deg); }
+    }
+    .anim-arm-swing {
+      animation: arm-swing 2.25s ease-in-out infinite;
+      transform-origin: top center;
+      transform-box: fill-box;
+    }
+
+    /* Layer 14: "fc" (face contour) — Position + Rotation */
+    @keyframes face-tilt {
+      0%, 100% { transform: rotate(-12deg); }
+      50%      { transform: rotate(0deg); }
+    }
+    .anim-face-tilt {
+      animation: face-tilt 2.25s ease-in-out infinite;
+      transform-origin: center center;
+      transform-box: fill-box;
+    }
+
+    /* Layers 15,16: ears — Rotation (ear wiggle) */
+    @keyframes ear-wiggle {
+      0%, 100% { transform: rotate(-4deg); }
+      33%      { transform: rotate(4deg); }
+      66%      { transform: rotate(-2deg); }
+    }
+    .anim-ear-wiggle {
+      animation: ear-wiggle 2.25s ease-in-out infinite;
+      transform-origin: bottom center;
+      transform-box: fill-box;
+    }
+
+    /* Layer 23: "side arm Outlines" — Position + Rotation */
+    @keyframes side-arm-swing {
+      0%, 100% { transform: rotate(-6deg); }
+      50%      { transform: rotate(6deg); }
+    }
+    .anim-side-arm {
+      animation: side-arm-swing 2.25s ease-in-out infinite;
+      transform-origin: top center;
+      transform-box: fill-box;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎭 SVG Animation Editor — Way 2</h1>
+    <p>animation.json → Static SVG (frame 0) → CSS @keyframes on SVG elements → Browser renders</p>
+  </header>
+
+  <div class="layout">
+
+    <!-- SVG rendering area -->
+    <div class="svg-panel">
+      <div class="panel-header">🎬 Character (SVG via lottie-web, animated by CSS)</div>
+      <div id="animation-container">
+        <div class="loading">Loading animation</div>
+      </div>
+    </div>
+
+    <!-- Layers info panel -->
+    <div class="layers-panel">
+      <div class="panel-header">🧩 Layers — Animated vs Static</div>
+      <div class="layers-body" id="layers-list">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    Way 2: Static SVG Export → CSS @keyframes Animation · No Python runtime needed
+  </footer>
+
+  <!-- lottie-web CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+
+  <script>
+    // ══════════════════════════════════════════════════════════════════
+    //  Layer info from animation.json analysis
+    // ══════════════════════════════════════════════════════════════════
+    const LAYER_INFO = [
+      { idx: 0,  nm: 'hand',                     bodyPart: 'Right Hand',          type: 'Image',  animated: true,  animProps: ['Position(8kf)', 'Rotation(6kf)'], cssClass: 'anim-hand-wave' },
+      { idx: 1,  nm: 'thumb',                    bodyPart: 'Thumb',               type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 2,  nm: 'big face',                 bodyPart: 'Blush / Cheek',       type: 'Image',  animated: true,  animProps: ['Position(3kf)', 'Rotation(3kf)'], cssClass: 'anim-cheek' },
+      { idx: 3,  nm: 'star line Outlines 2',     bodyPart: 'Star Decoration',     type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 4,  nm: 'star line Outlines',       bodyPart: 'Star Decoration',     type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 5,  nm: 'bag sling',                bodyPart: 'Bag Strap',           type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 6,  nm: 'small face',               bodyPart: 'Blush / Cheek (sm)',  type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 7,  nm: 'body side stroke Outlines', bodyPart: 'Body Side Outline',  type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 8,  nm: 'arm stroke Outlines 2',    bodyPart: 'Left Arm Outline',    type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 9,  nm: 'arm fill Outlines 2',      bodyPart: 'Left Arm Fill',       type: 'Shape',  animated: true,  animProps: ['Rotation(6kf)'], cssClass: 'anim-arm-swing' },
+      { idx: 10, nm: 'expressions Outlines 4',   bodyPart: 'Right Eye',           type: 'Shape',  animated: true,  animProps: ['Scale(2kf)', 'Rotation(2kf)'], cssClass: 'anim-eye-blink' },
+      { idx: 11, nm: 'expressions Outlines 3',   bodyPart: 'Left Eye',            type: 'Shape',  animated: true,  animProps: ['Scale(2kf)', 'Rotation(2kf)'], cssClass: 'anim-eye-blink' },
+      { idx: 12, nm: 'expressions Outlines 2',   bodyPart: 'Mouth',               type: 'Shape',  animated: true,  animProps: ['Scale(3kf)', 'Rotation(3kf)'], cssClass: 'anim-mouth' },
+      { idx: 13, nm: 'expressions Outlines',     bodyPart: 'Expressions Base',    type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 14, nm: 'fc',                       bodyPart: 'Face Contour',        type: 'Image',  animated: true,  animProps: ['Position(3kf)', 'Rotation(2kf)'], cssClass: 'anim-face-tilt' },
+      { idx: 15, nm: 'ears 2',                   bodyPart: 'Right Ear',           type: 'Image',  animated: true,  animProps: ['Rotation(3kf)'], cssClass: 'anim-ear-wiggle' },
+      { idx: 16, nm: 'ears',                     bodyPart: 'Left Ear',            type: 'Image',  animated: true,  animProps: ['Rotation(3kf)'], cssClass: 'anim-ear-wiggle' },
+      { idx: 17, nm: 'face',                     bodyPart: 'Face Fill',           type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 18, nm: 'fc fill 2',                bodyPart: 'Face Fill Overlay 2', type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 19, nm: 'collar',                   bodyPart: 'Collar (Clothing)',   type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 20, nm: 'fc fill',                  bodyPart: 'Face Fill Overlay',   type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 21, nm: 'body Outlines',            bodyPart: 'Body Outline',        type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 22, nm: 'body',                     bodyPart: 'Body Anchor',         type: 'Null',   animated: true,  animProps: ['Scale(3kf)', 'Rotation(2kf)'], cssClass: 'anim-body-bob' },
+      { idx: 23, nm: 'side arm Outlines',        bodyPart: 'Right Arm',           type: 'Shape',  animated: true,  animProps: ['Position(2kf)', 'Rotation(2kf)'], cssClass: 'anim-side-arm' },
+      { idx: 24, nm: 'arm stroke Outlines',      bodyPart: 'Right Arm Outline',   type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+      { idx: 25, nm: 'arm fill Outlines',        bodyPart: 'Right Arm Fill',      type: 'Shape',  animated: true,  animProps: ['Rotation(6kf)'], cssClass: 'anim-arm-swing' },
+      { idx: 26, nm: 'BG',                       bodyPart: 'Background',          type: 'Image',  animated: false, animProps: [], cssClass: '' },
+      { idx: 27, nm: 'Shape Layer 1',            bodyPart: 'Background Shape',    type: 'Shape',  animated: false, animProps: [], cssClass: '' },
+    ];
+
+    // ══════════════════════════════════════════════════════════════════
+    //  Render layers list
+    // ══════════════════════════════════════════════════════════════════
+    const layersList = document.getElementById('layers-list');
+    LAYER_INFO.forEach(info => {
+      const card = document.createElement('div');
+      card.className = 'layer-card' + (info.animated ? ' animated' : '');
+
+      let propsHTML = '';
+      if (info.animated) {
+        propsHTML = info.animProps.map(p => `<span class="badge anim-badge">${p}</span>`).join('');
+      } else {
+        propsHTML = '<span class="badge static-badge">Static</span>';
+      }
+
+      card.innerHTML = `
+        <span class="name">Layer ${info.idx}: "${info.nm}"</span>
+        <span class="badge type-badge">${info.type}</span>
+        <br/>
+        <span class="body-part">→ ${info.bodyPart}</span>
+        <div class="props">${propsHTML}</div>
+      `;
+      layersList.appendChild(card);
+    });
+
+    // ══════════════════════════════════════════════════════════════════
+    //  Initialize lottie-web → SVG, freeze at frame 0
+    // ══════════════════════════════════════════════════════════════════
+    const container = document.getElementById('animation-container');
+
+    const anim = lottie.loadAnimation({
+      container: container,
+      renderer: 'svg',
+      loop: false,
+      autoplay: false,
+      path: 'animation.json',
+    });
+
+    anim.addEventListener('DOMLoaded', () => {
+      // Remove loading indicator
+      const loadingEl = container.querySelector('.loading');
+      if (loadingEl) loadingEl.remove();
+
+      // Freeze at frame 0
+      anim.goToAndStop(0, true);
+
+      // Tag layer elements with CSS animation classes
+      tagLayerElements();
+    });
+
+    // ══════════════════════════════════════════════════════════════════
+    //  Tag SVG layer groups with CSS animation classes
+    //
+    //  lottie-web renders layers as direct children <g> of the
+    //  composition group. The composition group is inside nested
+    //  groups. We find it by looking for the <g> with the most
+    //  direct <g> children (28 layers = 28 children).
+    // ══════════════════════════════════════════════════════════════════
+    function tagLayerElements() {
+      const svg = container.querySelector('svg');
+      if (!svg) return;
+
+      // Find the composition group — the <g> with ~28 direct <g> children
+      const allGroups = svg.querySelectorAll('g');
+      let compGroup = null;
+      let maxChildren = 0;
+
+      for (const g of allGroups) {
+        // Count direct <g> children
+        const directGChildren = Array.from(g.children).filter(c => c.tagName === 'g').length;
+        if (directGChildren > maxChildren) {
+          maxChildren = directGChildren;
+          compGroup = g;
+        }
+      }
+
+      if (!compGroup || maxChildren < 20) {
+        console.warn('Could not find composition group, max children found:', maxChildren);
+        return;
+      }
+
+      console.log('Found composition group with', maxChildren, 'layer groups');
+
+      // The direct <g> children of compGroup correspond to layers in REVERSE order
+      // (lottie-web renders back-to-front, so layer 27 is first in DOM, layer 0 is last)
+      const layerGroups = Array.from(compGroup.children).filter(c => c.tagName === 'g');
+
+      // Lottie renders layers back-to-front:
+      // layerGroups[0] = last layer (27), layerGroups[27] = first layer (0)
+      const totalLayers = LAYER_INFO.length;
+
+      for (const info of LAYER_INFO) {
+        // Lottie renders in reverse: DOM index = total - 1 - layer index
+        const domIdx = totalLayers - 1 - info.idx;
+        if (domIdx >= 0 && domIdx < layerGroups.length && info.cssClass) {
+          const el = layerGroups[domIdx];
+          el.classList.add(info.cssClass);
+          el.setAttribute('data-layer', info.nm);
+          console.log(`Tagged layer ${info.idx} "${info.nm}" → .${info.cssClass}`);
+        }
+      }
+    }
+  </script>
+
+</body>
+</html>
